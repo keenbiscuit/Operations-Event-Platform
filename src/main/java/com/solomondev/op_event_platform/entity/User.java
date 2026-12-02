@@ -26,7 +26,7 @@ public class User {
     @Column(nullable = false)
     private String username;
 
-    @Column(nullable = false)
+    // Credentials are managed by the external OIDC provider.
     private String passwordHash;
 
     @Column(name = "external_subject", unique = true)

@@ -33,7 +33,7 @@ OIDC issuer -> JWT bearer token -> Spring Security resource server
                  Spring MVC -> services -> JPA -> PostgreSQL
 ```
 
-The API does not issue credentials or provision users. An administrator must map each OIDC issuer subject to a local user and assign organization memberships. Tenant checks are enforced in database queries and before event ingestion.
+The OIDC provider handles login and signup. On the first authenticated `GET /api/onboarding`, the API idempotently maps the token's `sub` claim to a local user. Users can create an organization or request to join one. A join request does not grant access: an organization owner or admin must approve it, which creates the membership used by tenant-scoped queries.
 
 ## Authentication and local setup
 
@@ -50,13 +50,27 @@ SPRING_DATASOURCE_PASSWORD=your-local-password
 
 The application requires a reachable PostgreSQL database. Flyway applies the migrations at startup, and Hibernate validates the resulting schema.
 
-### Provisioning tenant access
+### Organization onboarding
 
-1. Create a local `users` row for the person.
-2. Set `users.external_subject` to the exact `sub` claim from the validated JWT.
-3. Add an `org_memberships` row connecting that user to the organization they may access.
+The frontend redirects users to the OIDC provider for login or signup. The API never accepts a client-supplied external subject; it uses the validated token's `sub` claim as the stable local identity. The subject is unique, and first-login provisioning is safe to repeat.
 
-The external subject must be unique. Existing users with no subject cannot access tenant data until mapped. The application intentionally has no public user-registration or membership-management endpoint.
+- Creating an organization creates an `OWNER` membership for its creator in the same transaction.
+- Requesting to join by organization ID creates a pending request, not a membership.
+- Only an `OWNER` or `ADMIN` of that organization can approve or reject a pending request.
+- Approval creates a `MEMBER` membership and records who reviewed the request and when.
+- Pending and rejected requests do not grant access. Existing tenant queries continue to scope data through `org_memberships`.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/onboarding` | Provision/find the signed-in user and return organizations and their join requests |
+| `POST` | `/api/organizations` | Create an organization; the creator becomes its owner |
+| `POST` | `/api/organizations/{organizationId}/join-requests` | Request membership in an organization |
+| `GET` | `/api/organizations/{organizationId}/join-requests` | List pending requests (owners/admins only) |
+| `PATCH` | `/api/organizations/{organizationId}/join-requests/{requestId}` | Approve or reject a request (owners/admins only) |
+
+Create organization body: `{"name":"Northstar Operations"}`. Review body: `{"decision":"APPROVE"}` or `{"decision":"REJECT"}`. Duplicate pending requests return `409 Conflict`; nonexistent organizations/requests return `404`; non-admin review attempts return `403`.
+
+An organization ID is only a locator, not a credential. Even a valid ID cannot grant access without approval.
 
 ### Run
 
@@ -137,6 +151,7 @@ When the application is running, OpenAPI is available at `/v3/api-docs` and Swag
 - MVC tests cover request validation, response contracts, pagination, and error mapping.
 - PostgreSQL Testcontainers tests cover migrations, JPA mappings, tenant-scoped alert queries, and the event-to-alert persistence workflow.
 - Security tests cover rejecting requests without authentication and accepting authenticated JWT requests.
+- Onboarding integration tests cover idempotent OIDC user provisioning, owner assignment, pending/duplicate requests, approval, rejection, and unauthorized review attempts.
 
 Run the suite with `mvn test`. Docker must be running for Testcontainers tests.
 
