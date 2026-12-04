@@ -85,6 +85,13 @@ export function getOnboarding(accessToken: string) {
   return request<OnboardingState>("/api/onboarding", accessToken);
 }
 
+export function completeProfile(accessToken: string, displayName: string) {
+  return request<OnboardingState>("/api/onboarding/profile", accessToken, {
+    method: "PUT",
+    body: JSON.stringify({ displayName }),
+  });
+}
+
 export function createOrganization(accessToken: string, name: string) {
   return request<OrganizationMembership>("/api/organizations", accessToken, {
     method: "POST",

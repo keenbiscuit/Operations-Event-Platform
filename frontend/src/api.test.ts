@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   acknowledgeAlert,
+  completeProfile,
   createOrganization,
   getDashboardSummary,
   getEvents,
@@ -79,6 +80,24 @@ describe("operations API client", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/onboarding");
     const requestOptions = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(new Headers(requestOptions.headers).get("Authorization")).toBe("Bearer access-token");
+  });
+
+  it("completes the authenticated user's profile", async () => {
+    const updated = {
+      displayName: "Taylor Hudson",
+      profileComplete: true,
+      organizations: [],
+      joinRequests: [],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(updated), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await completeProfile("access-token", "Taylor Hudson");
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/onboarding/profile");
+    const requestOptions = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(requestOptions.method).toBe("PUT");
+    expect(requestOptions.body).toBe(JSON.stringify({ displayName: "Taylor Hudson" }));
   });
 
   it("creates an organization with a JSON request", async () => {

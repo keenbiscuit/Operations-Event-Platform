@@ -9,10 +9,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.solomondev.op_event_platform.model.dto.CompleteProfileRequestDto;
 import com.solomondev.op_event_platform.model.dto.CreateOrganizationRequestDto;
 import com.solomondev.op_event_platform.model.dto.JoinRequestSummaryDto;
 import com.solomondev.op_event_platform.model.dto.OnboardingResponseDto;
@@ -35,6 +37,12 @@ public class OrganizationOnboardingController {
     @GetMapping("/onboarding")
     public ResponseEntity<OnboardingResponseDto> getOnboarding() {
         return ResponseEntity.ok(onboardingService.getCurrentUserOnboarding());
+    }
+
+    @PutMapping("/onboarding/profile")
+    public ResponseEntity<OnboardingResponseDto> completeProfile(
+            @Valid @RequestBody CompleteProfileRequestDto request) {
+        return ResponseEntity.ok(onboardingService.completeCurrentUserProfile(request.displayName()));
     }
 
     @PostMapping("/organizations")

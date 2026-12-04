@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +21,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.solomondev.op_event_platform.model.dto.OnboardingResponseDto;
 import com.solomondev.op_event_platform.model.dto.OrganizationSummaryDto;
 import com.solomondev.op_event_platform.model.exception.GlobalExceptionHandler;
 import com.solomondev.op_event_platform.model.exception.ResourceConflictException;
@@ -36,6 +38,36 @@ class OrganizationOnboardingControllerTest {
     private OrganizationOnboardingService onboardingService;
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @Test
+    void completesProfileWithAValidatedDisplayName() throws Exception {
+        when(onboardingService.completeCurrentUserProfile("Taylor Hudson"))
+                .thenReturn(new OnboardingResponseDto(
+                        "Taylor Hudson", true, java.util.List.of(), java.util.List.of()));
+
+        mockMvc.perform(put("/api/onboarding/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"Taylor Hudson"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Taylor Hudson"))
+                .andExpect(jsonPath("$.profileComplete").value(true));
+
+        verify(onboardingService).completeCurrentUserProfile("Taylor Hudson");
+    }
+
+    @Test
+    void rejectsBlankProfileName() throws Exception {
+        mockMvc.perform(put("/api/onboarding/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"  "}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(onboardingService);
+    }
 
     @Test
     void createsOrganizationAndReturnsCreatedRepresentation() throws Exception {

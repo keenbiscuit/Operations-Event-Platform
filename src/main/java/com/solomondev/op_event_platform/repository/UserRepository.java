@@ -11,12 +11,12 @@ public interface UserRepository extends JpaRepository <User, Long> {
 
     Optional<User> findByExternalSubject(String externalSubject);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
             INSERT INTO users (username, external_subject)
             VALUES (:username, :subject)
-            ON CONFLICT (external_subject) DO NOTHING
+            ON CONFLICT (external_subject) DO UPDATE SET username = CASE WHEN :username = :subject THEN users.username ELSE EXCLUDED.username END
             """, nativeQuery = true)
-    int insertOidcUserIfAbsent(@Param("username") String username, @Param("subject") String subject);
+    int upsertOidcUserProfile(@Param("username") String username, @Param("subject") String subject);
 
 }

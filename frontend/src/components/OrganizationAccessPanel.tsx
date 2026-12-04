@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ApiError,
+  completeProfile,
   createOrganization,
   getPendingJoinRequests,
   requestToJoin,
@@ -39,6 +40,7 @@ export default function OrganizationAccessPanel({
   onRefresh,
   expanded = false,
 }: Props) {
+  const [profileName, setProfileName] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [organizationId, setOrganizationId] = useState("");
   const [pendingByOrganization, setPendingByOrganization] = useState<Record<number, OrganizationJoinRequest[]>>({});
@@ -91,6 +93,26 @@ export default function OrganizationAccessPanel({
 
     return () => { active = false; };
   }, [accessToken, manageableOrganizationIds]);
+
+  async function submitProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const displayName = profileName.trim();
+    if (!displayName) {
+      setError("Enter your name to continue.");
+      return;
+    }
+
+    setBusy("profile");
+    setError(undefined);
+    try {
+      await completeProfile(accessToken, displayName);
+      await onRefresh();
+    } catch (submitError) {
+      setError(errorMessage(submitError));
+    } finally {
+      setBusy(undefined);
+    }
+  }
 
   async function submitCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -272,10 +294,40 @@ export default function OrganizationAccessPanel({
   if (expanded) {
     return (
       <section className="w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-2xl shadow-black/20 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Workspace setup</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">Welcome, {onboarding.displayName}</h1>
-        <p className="mt-2 mb-6 text-sm leading-6 text-slate-400">Create a workspace or request to join one. You’ll see its events only after you have an approved membership.</p>
-        {content}
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
+          {onboarding.profileComplete ? "Workspace setup" : "Finish your profile"}
+        </p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+          {onboarding.profileComplete ? "Welcome, " + onboarding.displayName : "Welcome"}
+        </h1>
+        {onboarding.profileComplete ? (
+          <>
+            <p className="mt-2 mb-6 text-sm leading-6 text-slate-400">Create a workspace or request to join one. You’ll see its events only after you have an approved membership.</p>
+            {content}
+          </>
+        ) : (
+          <form onSubmit={(event) => void submitProfile(event)} className="mt-5 max-w-xl">
+            <p className="mb-5 text-sm leading-6 text-slate-400">
+              Your identity provider didn’t share an email or name. Add your name to finish setting up your account. Organization owners will see it when you request access.
+            </p>
+            <label htmlFor="profile-display-name" className="block text-sm font-medium text-slate-300">Full name</label>
+            <input
+              id="profile-display-name"
+              type="text"
+              autoComplete="name"
+              maxLength={255}
+              required
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value)}
+              className="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50"
+              placeholder="e.g. Taylor Hudson"
+            />
+            {error && <p role="alert" className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-sm text-rose-200">{error}</p>}
+            <button type="submit" disabled={busy !== undefined} className="mt-4 rounded-lg bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-50">
+              {busy === "profile" ? "Saving…" : "Continue"}
+            </button>
+          </form>
+        )}
       </section>
     );
   }

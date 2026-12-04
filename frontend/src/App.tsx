@@ -8,6 +8,7 @@ import {
   getDashboardSummary,
   getEvent,
   getEvents,
+  completeProfile,
   getOnboarding,
   resolveAlert,
 } from "./api";
@@ -64,6 +65,13 @@ function formatToday() {
 function App() {
   const auth = useAuth();
   const accessToken = auth.user?.access_token ?? "";
+  const profile = auth.user?.profile;
+  const identityDisplayName =
+    typeof profile?.email === "string" && profile.email.trim()
+      ? profile.email.trim()
+      : typeof profile?.name === "string" && profile.name.trim()
+        ? profile.name.trim()
+        : undefined;
   const [onboarding, setOnboarding] = useState<OnboardingState>();
   const [onboardingLoading, setOnboardingLoading] = useState(true);
   const [onboardingError, setOnboardingError] = useState<string>();
@@ -105,10 +113,18 @@ function App() {
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
-    void getOnboarding(accessToken)
-      .then((state) => {
-        if (active) setOnboarding(state);
-      })
+    void (async () => {
+      let state = await getOnboarding(accessToken);
+      if (!active) return;
+
+      // Some providers keep profile claims in the signed ID token rather than
+      // the API access token. Sync a display label only; access remains keyed
+      // to the API-validated subject.
+      if (!state.profileComplete && identityDisplayName) {
+        state = await completeProfile(accessToken, identityDisplayName);
+      }
+      if (active) setOnboarding(state);
+    })()
       .catch((error: unknown) => {
         if (active) setOnboardingError(errorMessage(error));
       })
@@ -116,7 +132,7 @@ function App() {
         if (active) setOnboardingLoading(false);
       });
     return () => { active = false; };
-  }, [accessToken]);
+  }, [accessToken, identityDisplayName]);
 
   const hasOrganization = (onboarding?.organizations.length ?? 0) > 0;
 
@@ -189,7 +205,7 @@ function App() {
   const totalPages = pageInfo?.totalPages ?? 0;
   const userLabel = useMemo(() => {
     const profile = auth.user?.profile;
-    return profile?.name ?? profile?.preferred_username ?? profile?.email ?? "Signed in";
+    return profile?.email ?? profile?.name ?? "Signed in";
   }, [auth.user]);
 
   function switchView(nextView: View) {
@@ -286,7 +302,7 @@ function App() {
     );
   }
 
-  if (!hasOrganization) {
+  if (!onboarding.profileComplete || !hasOrganization) {
     return (
       <main className="grid min-h-screen place-items-center bg-slate-950 px-5 py-10 text-slate-100 sm:px-8">
         <div className="w-full max-w-3xl">

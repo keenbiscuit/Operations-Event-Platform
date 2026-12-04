@@ -54,6 +54,8 @@ The application requires a reachable PostgreSQL database. Flyway applies the mig
 
 The frontend redirects users to the OIDC provider for login or signup. The API never accepts a client-supplied external subject; it uses the validated token's `sub` claim as the stable local identity. The subject is unique, and first-login provisioning is safe to repeat.
 
+The welcome name uses the provider's email claim first, then its name claim. If neither is available, the onboarding screen asks the user for a display name. The API returns `profileComplete` with onboarding state and accepts a validated name through `PUT /api/onboarding/profile`. The provider subject remains the account identity; display names are only profile information.
+
 - Creating an organization creates an `OWNER` membership for its creator in the same transaction.
 - Requesting to join by organization ID creates a pending request, not a membership.
 - Only an `OWNER` or `ADMIN` of that organization can approve or reject a pending request.
@@ -63,12 +65,15 @@ The frontend redirects users to the OIDC provider for login or signup. The API n
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/onboarding` | Provision/find the signed-in user and return organizations and their join requests |
+| `PUT` | `/api/onboarding/profile` | Save the signed-in user's display name when provider profile claims are unavailable |
 | `POST` | `/api/organizations` | Create an organization; the creator becomes its owner |
 | `POST` | `/api/organizations/{organizationId}/join-requests` | Request membership in an organization |
 | `GET` | `/api/organizations/{organizationId}/join-requests` | List pending requests (owners/admins only) |
 | `PATCH` | `/api/organizations/{organizationId}/join-requests/{requestId}` | Approve or reject a request (owners/admins only) |
 
 Create organization body: `{"name":"Northstar Operations"}`. Review body: `{"decision":"APPROVE"}` or `{"decision":"REJECT"}`. Duplicate pending requests return `409 Conflict`; nonexistent organizations/requests return `404`; non-admin review attempts return `403`.
+
+Profile body: `{"displayName":"Taylor Hudson"}`. The value must be nonblank and at most 255 characters.
 
 An organization ID is only a locator, not a credential. Even a valid ID cannot grant access without approval.
 

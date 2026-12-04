@@ -26,11 +26,11 @@ public class UserProvisioningService {
         }
 
         String username = firstNonBlank(
-                token.getClaimAsString("preferred_username"),
-                token.getClaimAsString("name"),
                 token.getClaimAsString("email"),
+                token.getClaimAsString("name"),
+                token.getClaimAsString("preferred_username"),
                 subject);
-        userRepository.insertOidcUserIfAbsent(username, subject);
+        userRepository.upsertOidcUserProfile(username, subject);
         return userRepository.findByExternalSubject(subject)
                 .orElseThrow(() -> new IllegalStateException("The authenticated user could not be provisioned"));
     }

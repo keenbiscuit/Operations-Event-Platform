@@ -70,6 +70,41 @@ class OrganizationOnboardingServiceIntegrationTest {
     }
 
     @Test
+    void asksForAProfileNameWhenTheIdentityProviderSharesNoFriendlyName() {
+        useIdentityWithoutProfile("auth0|new-user");
+
+        var incomplete = onboardingService.getCurrentUserOnboarding();
+        assertFalse(incomplete.profileComplete());
+        assertEquals("", incomplete.displayName());
+
+        var completed = onboardingService.completeCurrentUserProfile("  Taylor Hudson  ");
+
+        assertTrue(completed.profileComplete());
+        assertEquals("Taylor Hudson", completed.displayName());
+        assertEquals("Taylor Hudson", userRepository.findByExternalSubject("auth0|new-user")
+                .orElseThrow().getUsername());
+    }
+
+    @Test
+    void updatesAnExistingFallbackProfileWhenEmailBecomesAvailable() {
+        useIdentityWithoutProfile("auth0|returning-user");
+        assertFalse(onboardingService.getCurrentUserOnboarding().profileComplete());
+
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .claim("sub", "auth0|returning-user")
+                .claim("preferred_username", "google-auth-returning-user")
+                .claim("email", "returning@example.com")
+                .build();
+        when(currentUserService.requireJwt()).thenReturn(jwt);
+
+        var updated = onboardingService.getCurrentUserOnboarding();
+
+        assertTrue(updated.profileComplete());
+        assertEquals("returning@example.com", updated.displayName());
+    }
+
+    @Test
     void organizationCreatorBecomesOwner() {
         var organization = onboardingService.createOrganization("Operations Team");
 
@@ -135,6 +170,14 @@ class OrganizationOnboardingServiceIntegrationTest {
         onboardingService.requestToJoin(organization.id());
 
         assertThrows(ResourceConflictException.class, () -> onboardingService.requestToJoin(organization.id()));
+    }
+
+    private void useIdentityWithoutProfile(String subject) {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .claim("sub", subject)
+                .build();
+        when(currentUserService.requireJwt()).thenReturn(jwt);
     }
 
     private void useIdentity(String subject, String displayName) {

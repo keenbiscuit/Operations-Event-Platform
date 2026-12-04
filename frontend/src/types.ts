@@ -82,6 +82,7 @@ export type OrganizationJoinRequest = {
 
 export type OnboardingState = {
   displayName: string;
+  profileComplete: boolean;
   organizations: OrganizationMembership[];
   joinRequests: OrganizationJoinRequest[];
 };

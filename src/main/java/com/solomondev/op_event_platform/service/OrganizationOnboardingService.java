@@ -46,7 +46,17 @@ public class OrganizationOnboardingService {
 
     @Transactional
     public OnboardingResponseDto getCurrentUserOnboarding() {
+        return toOnboardingResponse(userProvisioningService.getOrCreateCurrentUser());
+    }
+
+    @Transactional
+    public OnboardingResponseDto completeCurrentUserProfile(String displayName) {
         User user = userProvisioningService.getOrCreateCurrentUser();
+        user.setUsername(displayName.trim());
+        return toOnboardingResponse(user);
+    }
+
+    private OnboardingResponseDto toOnboardingResponse(User user) {
         List<OrganizationSummaryDto> organizations = orgMembershipRepository
                 .findAllByUser_ExternalSubjectOrderByOrg_NameAsc(user.getExternalSubject()).stream()
                 .map(membership -> new OrganizationSummaryDto(
@@ -56,7 +66,12 @@ public class OrganizationOnboardingService {
                 .findAllByRequester_ExternalSubjectOrderByRequestedAtDesc(user.getExternalSubject()).stream()
                 .map(this::toJoinRequestDto)
                 .toList();
-        return new OnboardingResponseDto(user.getUsername(), organizations, requests);
+
+        boolean profileComplete = user.getUsername() != null
+                && !user.getUsername().isBlank()
+                && !user.getUsername().equals(user.getExternalSubject());
+        String displayName = profileComplete ? user.getUsername() : "";
+        return new OnboardingResponseDto(displayName, profileComplete, organizations, requests);
     }
 
     @Transactional

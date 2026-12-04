@@ -26,6 +26,25 @@ class UserProvisioningServiceTest {
     private UserProvisioningService userProvisioningService;
 
     @Test
+    void prefersEmailOverProviderSpecificUsernames() {
+        Jwt token = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .claim("sub", "google-oauth2|user-123")
+                .claim("preferred_username", "google-auth-user-123")
+                .claim("email", "taylor@example.com")
+                .build();
+        User user = new User();
+        user.setExternalSubject("google-oauth2|user-123");
+        user.setUsername("taylor@example.com");
+        when(currentUserService.requireJwt()).thenReturn(token);
+        when(userRepository.findByExternalSubject("google-oauth2|user-123")).thenReturn(Optional.of(user));
+
+        userProvisioningService.getOrCreateCurrentUser();
+
+        verify(userRepository).upsertOidcUserProfile("taylor@example.com", "google-oauth2|user-123");
+    }
+
+    @Test
     void mapsTheValidatedTokenSubjectToAnIdempotentlyProvisionedLocalUser() {
         Jwt token = Jwt.withTokenValue("test-token")
                 .header("alg", "none")
@@ -41,6 +60,6 @@ class UserProvisioningServiceTest {
         User result = userProvisioningService.getOrCreateCurrentUser();
 
         assertSame(user, result);
-        verify(userRepository).insertOidcUserIfAbsent("Taylor Operator", "auth0|user-123");
+        verify(userRepository).upsertOidcUserProfile("Taylor Operator", "auth0|user-123");
     }
 }
