@@ -20,10 +20,15 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @WebMvcTest(OpEventPlatformController.class)
 @AutoConfigureMockMvc
 @Import(SecurityConfig.class)
-@TestPropertySource(properties = "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://issuer.example.test")
+@TestPropertySource(properties = {
+        "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://issuer.example.test",
+        "spring.security.oauth2.resourceserver.jwt.audiences=https://ops-event-platform-api"
+})
 class SecurityConfigTest {
-    @Autowired private MockMvc mockMvc;
-    @MockitoBean private JwtDecoder jwtDecoder;
+    @Autowired
+    private MockMvc mockMvc;
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @Test
     void rejectsRequestsWithoutBearerAuthentication() throws Exception {

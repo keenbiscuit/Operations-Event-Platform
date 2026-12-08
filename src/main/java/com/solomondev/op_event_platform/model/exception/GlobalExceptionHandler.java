@@ -1,6 +1,7 @@
 package com.solomondev.op_event_platform.model.exception;
 
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.access.AccessDeniedException;
 import jakarta.validation.ConstraintViolationException;
 
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,24 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+        @ExceptionHandler(AccessDeniedException.class)
+        public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException exception) {
+                ApiError apiError = new ApiError(
+                                HttpStatus.FORBIDDEN.value(),
+                                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                                exception.getMessage());
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(apiError);
+        }
+
+        @ExceptionHandler(ResourceConflictException.class)
+        public ResponseEntity<ApiError> handleConflict(ResourceConflictException exception) {
+                ApiError apiError = new ApiError(
+                                HttpStatus.CONFLICT.value(),
+                                HttpStatus.CONFLICT.getReasonPhrase(),
+                                exception.getMessage());
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);
+        }
 
         @ExceptionHandler(MethodArgumentNotValidException.class)
         public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
